@@ -442,7 +442,8 @@
 
   /* título "Soluções complementares" centralizado nos quadros */
   .rec-comp-title{ text-align:center; }
-  #confirmSolHeading{ text-align:left; }
+  #confirmSolOverlay .modal h3, #confirmSolCount, #confirmSolHeading{ text-align:center; }
+  .conf-box{ background:var(--field); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
 </style>
 </head>
 <body>
@@ -698,7 +699,7 @@
     <h3>Esse erro já está catalogado</h3>
     <p class="sub" id="confirmSolCount"></p>
     <div class="rec-comp-title" id="confirmSolHeading" style="margin:0 0 10px; padding-top:0; border-top:none;"></div>
-    <div id="confirmSolList" class="rec-solutions" style="border-top:none; padding-top:0; margin-top:2px;"></div>
+    <div id="confirmSolList" class="rec-solutions" style="border-top:none; padding-top:0; margin-top:2px; gap:16px;"></div>
 
     <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-soft);">
       <div class="whoami-label" style="margin:0 0 8px;">Sua solução</div>
@@ -1342,12 +1343,11 @@ window.addEventListener('error', function(ev){
     document.getElementById('confirmSolHeading').textContent = existing.solutions.length === 1 ? 'Solução Registrada' : 'Soluções Registradas';
     confirmSolList.innerHTML = existing.solutions.map((s,i) => {
       const isSame = normalize(s.texto) === procNorm;
-      return '<div class="sol-item">' +
-        '<div class="sol-dot ' + (i===0 ? 'first' : '') + '"></div>' +
-        '<div class="sol-body">' +
-          '<div class="sol-text">' + escapeHtml(s.texto) + '</div>' +
-          '<div class="sol-foot"><span>' + escapeHtml(s.analista) + '</span><span>·</span><span>' + fmtDate(s.data) + '</span>' + (s.complementar ? '<span>·</span><span class="comp-tag">solução complementar</span>' : '') + (isSame ? '<span>·</span><span class="comp-tag" style="color:var(--green);">idêntica à sua</span>' : '') + '</div>' +
-        '</div>' +
+      const label = i === 0 ? 'Solução' : 'Solução ' + (i + 1);
+      return '<div class="conf-sol">' +
+        '<div class="whoami-label" style="margin:0 0 8px;">' + label + '</div>' +
+        '<div class="sol-text conf-box">' + escapeHtml(s.texto) + '</div>' +
+        '<div class="sol-foot" style="margin-top:6px;"><span>' + escapeHtml(s.analista) + '</span><span>·</span><span>' + fmtDate(s.data) + '</span>' + (s.complementar ? '<span>·</span><span class="comp-tag">solução complementar</span>' : '') + (isSame ? '<span>·</span><span class="comp-tag" style="color:var(--green);">idêntica à sua</span>' : '') + '</div>' +
       '</div>';
     }).join('');
     document.getElementById('confirmSolNova').textContent = novo.procedimento;
