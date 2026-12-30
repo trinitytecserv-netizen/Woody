@@ -477,7 +477,7 @@
     </button>
 
     <nav class="nav">
-      <button class="nav-item" data-view="novo" id="navNovo">
+      <button class="nav-item" data-view="novo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Novo Registro
       </button>
@@ -615,7 +615,7 @@
         <div class="page-head">
           <div>
             <h1>Colaboradores</h1>
-            <p>Só quem estiver cadastrado aqui com um e-mail do Google consegue entrar no sistema. Defina a permissão de cada pessoa: Colaborador, Somente consulta (apenas visualiza e pesquisa) ou Administrador (acesso total, inclusive a esta tela).</p>
+            <p>Só quem estiver cadastrado aqui com um e-mail do Google consegue entrar no sistema. Marcar como administrador dá acesso a esta tela.</p>
           </div>
         </div>
 
@@ -631,16 +631,10 @@
               <label for="c_nome">Nome</label>
               <input type="text" id="c_nome" placeholder="Nome do colaborador">
             </div>
-            <div class="field" style="min-width:180px; margin-bottom:0;">
-              <label for="c_perm">Permissão</label>
-              <div class="select-mini" style="padding:0 6px 0 8px; height:43px;">
-                <select id="c_perm" style="width:100%; max-width:none;">
-                  <option value="colaborador">Colaborador</option>
-                  <option value="consulta">Somente consulta</option>
-                  <option value="admin">Administrador</option>
-                </select>
-              </div>
-            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-dim); padding-bottom:12px; white-space:nowrap;">
+              <input type="checkbox" id="c_admin" style="width:16px; height:16px;">
+              Administrador
+            </label>
             <button type="button" class="btn btn-primary" id="collabAddBtn" style="padding-bottom:12px; padding-top:12px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Adicionar
@@ -745,17 +739,11 @@
       <label for="ce_nome">Nome</label>
       <input type="text" id="ce_nome" placeholder="Nome do colaborador">
     </div>
-    <div class="field">
-      <label for="ce_perm">Permissão</label>
-      <div class="select-mini" style="padding:0 6px 0 8px; height:43px;">
-        <select id="ce_perm" style="width:100%; max-width:none;">
-          <option value="colaborador">Colaborador — consulta, inclui e edita o que é seu</option>
-          <option value="consulta">Somente consulta — apenas visualiza e pesquisa</option>
-          <option value="admin">Administrador — acesso total</option>
-        </select>
-      </div>
-    </div>
-    <div class="locked-note inline" id="ceSelfNote" style="display:none;">Você não pode alterar a sua própria permissão por aqui.</div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-dim);">
+      <input type="checkbox" id="ce_admin" style="width:16px; height:16px;">
+      Administrador
+    </label>
+    <div class="locked-note inline" id="ceSelfNote" style="display:none;">Você não pode remover sua própria permissão de administrador por aqui.</div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="collabEditCancelBtn">Cancelar</button>
       <button class="btn btn-primary" id="collabEditSaveBtn">Salvar alterações</button>
@@ -881,21 +869,21 @@ window.addEventListener('error', function(ev){
   /* ---------------- colaboradores ---------------- */
   async function fetchMyCollaboratorRow(email){
     requireSupabase();
-    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin, somente_consulta').eq('email', email).maybeSingle();
+    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin').eq('email', email).maybeSingle();
     if(error) throw error;
     return data || null;
   }
 
   async function fetchCollaborators(){
     requireSupabase();
-    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin, somente_consulta, criado_em').order('criado_em', { ascending:true });
+    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin, criado_em').order('criado_em', { ascending:true });
     if(error) throw error;
     return data || [];
   }
 
-  async function insertCollaborator(email, nome, isAdmin, somenteConsulta){
+  async function insertCollaborator(email, nome, isAdmin){
     requireSupabase();
-    const { error } = await sb.from('collaborators').insert({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta });
+    const { error } = await sb.from('collaborators').insert({ email, nome: nome || null, is_admin: !!isAdmin });
     if(error) throw error;
   }
 
@@ -905,9 +893,9 @@ window.addEventListener('error', function(ev){
     if(error) throw error;
   }
 
-  async function updateCollaborator(id, email, nome, isAdmin, somenteConsulta){
+  async function updateCollaborator(id, email, nome, isAdmin){
     requireSupabase();
-    const { error } = await sb.from('collaborators').update({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta }).eq('id', id);
+    const { error } = await sb.from('collaborators').update({ email, nome: nome || null, is_admin: !!isAdmin }).eq('id', id);
     if(error) throw error;
   }
 
@@ -989,19 +977,10 @@ window.addEventListener('error', function(ev){
   let CURRENT_USER = null;
 
   function canManageRecord(rec){
-    return !!CURRENT_USER && !CURRENT_USER.readOnly && (CURRENT_USER.isAdmin || rec.criadoPorUid === CURRENT_USER.id);
+    return !!CURRENT_USER && (CURRENT_USER.isAdmin || rec.criadoPorUid === CURRENT_USER.id);
   }
   function canManageSolution(sol){
-    return !!CURRENT_USER && !CURRENT_USER.readOnly && (CURRENT_USER.isAdmin || sol.analistaUid === CURRENT_USER.id);
-  }
-  function permFromFlags(c){ return c.is_admin ? 'admin' : (c.somente_consulta ? 'consulta' : 'colaborador'); }
-  function flagsFromPerm(p){ return { isAdmin: p === 'admin', somenteConsulta: p === 'consulta' }; }
-  function permLabel(p){ return p === 'admin' ? 'Administrador' : (p === 'consulta' ? 'Somente consulta' : 'Colaborador'); }
-  function permBadge(c){
-    const p = permFromFlags(c);
-    if(p === 'admin') return '<span class="badge" style="color:var(--comp-title); border-color:rgba(244,172,8,0.35);">Administrador</span>';
-    if(p === 'consulta') return '<span class="badge" style="color:#7fe3ff; border-color:rgba(0,229,255,0.35);">Somente consulta</span>';
-    return '<span class="badge">Colaborador</span>';
+    return !!CURRENT_USER && (CURRENT_USER.isAdmin || sol.analistaUid === CURRENT_USER.id);
   }
   let baseMode = 'list';
 
@@ -1026,7 +1005,6 @@ window.addEventListener('error', function(ev){
 
   function showView(name){
     if(name === 'colaboradores' && !(CURRENT_USER && CURRENT_USER.isAdmin)) return;
-    if(name === 'novo' && CURRENT_USER && CURRENT_USER.readOnly) return;
     Object.keys(views).forEach(k => views[k].classList.toggle('active', k === name));
     navItems.forEach(b => b.classList.toggle('active', b.dataset.view === name));
     document.getElementById('sidebar').classList.remove('open');
@@ -1174,8 +1152,6 @@ window.addEventListener('error', function(ev){
 
     CURRENT_USER = user;
     CURRENT_USER.isAdmin = !!collabRow.is_admin;
-    CURRENT_USER.readOnly = !CURRENT_USER.isAdmin && !!collabRow.somente_consulta;
-    document.getElementById('navNovo').style.display = CURRENT_USER.readOnly ? 'none' : '';
     document.getElementById('navColaboradores').style.display = CURRENT_USER.isAdmin ? '' : 'none';
 
     document.getElementById('loginGate').style.display = 'none';
@@ -1296,7 +1272,6 @@ window.addEventListener('error', function(ev){
 
   async function handleNovoSubmit(){
     if(!CURRENT_USER){ showBanner('err', 'Você precisa estar logado para salvar um registro.'); return; }
-    if(CURRENT_USER.readOnly){ showBanner('err', 'Seu acesso é somente consulta: você não pode incluir registros.'); return; }
     const elProblema = document.getElementById('f_problema');
     const elErro = document.getElementById('f_erro');
     const elProc = document.getElementById('f_procedimento');
@@ -1439,7 +1414,6 @@ window.addEventListener('error', function(ev){
 
   function recFullCardHTML(rec, query){
     const myUid = CURRENT_USER && CURRENT_USER.id;
-    const readOnly = !!(CURRENT_USER && CURRENT_USER.readOnly);
     const isAdmin = !!(CURRENT_USER && CURRENT_USER.isAdmin);
     const isCreator = isAdmin || (myUid && rec.criadoPorUid === myUid);
     const ownsAnySolution = isAdmin || (myUid && rec.solutions.some(s => s.analistaUid === myUid));
@@ -1455,7 +1429,7 @@ window.addEventListener('error', function(ev){
       noteHtml = '<div class="locked-note inline">Você pode abrir para incluir uma nova solução complementar. Só ' + escapeHtml(rec.criadoPor) + ' (ou um administrador) pode alterar o problema/erro, e cada solução só pode ser editada/excluída por quem a cadastrou.</div>';
     }
 
-    const actionsHtml = readOnly ? '<div class="locked-note inline">Seu acesso é somente consulta: você pode visualizar e pesquisar, mas não pode incluir, editar ou excluir registros.</div>' : '<div class="rec-actions">' +
+    const actionsHtml = '<div class="rec-actions">' +
         '<button class="btn btn-ghost btn-sm act-edit" data-id="' + rec.id + '">Editar</button>' +
         (isCreator ? '<button class="btn btn-danger btn-sm act-delete" data-id="' + rec.id + '">Excluir registro</button>' : '') +
       '</div>' + noteHtml;
@@ -1529,7 +1503,7 @@ window.addEventListener('error', function(ev){
           '<div class="rec-erro" style="font-size:14px;">' + escapeHtml(c.nome || c.email) + (isMe ? ' <span class="pill pill-sol">você</span>' : '') + '</div>' +
           '<div class="rec-problema" style="margin-top:4px;">' + escapeHtml(c.email) + '</div>' +
         '</div>' +
-        permBadge(c) +
+        (c.is_admin ? '<span class="badge" style="color:var(--comp-title); border-color:rgba(244,172,8,0.35);">Administrador</span>' : '<span class="badge">Colaborador</span>') +
       '</div>' +
       '<div class="rec-footer"><span>Cadastrado em ' + fmtDate(c.criado_em) + '</span>' +
         '<div style="display:flex; gap:8px;">' +
@@ -1579,10 +1553,10 @@ window.addEventListener('error', function(ev){
   document.getElementById('collabAddBtn').addEventListener('click', async () => {
     const emailEl = document.getElementById('c_email');
     const nomeEl = document.getElementById('c_nome');
-    const permEl = document.getElementById('c_perm');
+    const adminEl = document.getElementById('c_admin');
     const email = emailEl.value.trim().toLowerCase();
     const nome = nomeEl.value.trim();
-    const flags = flagsFromPerm(permEl.value);
+    const isAdmin = adminEl.checked;
 
     if(!email || !email.includes('@')){
       showCollabBanner('err', 'Informe um e-mail válido.');
@@ -1595,16 +1569,16 @@ window.addEventListener('error', function(ev){
     }
 
     try{
-      await insertCollaborator(email, nome, flags.isAdmin, flags.somenteConsulta);
+      await insertCollaborator(email, nome, isAdmin);
     }catch(err){
       console.error('Erro ao adicionar colaborador', err);
       showCollabBanner('err', 'Não foi possível adicionar: ' + escapeHtml(err && err.message ? err.message : String(err)));
       return;
     }
-    showCollabBanner('ok', 'Colaborador <b>' + escapeHtml(email) + '</b> adicionado' + ' como <b>' + permLabel(permEl.value).toLowerCase() + '</b>.');
+    showCollabBanner('ok', 'Colaborador <b>' + escapeHtml(email) + '</b> adicionado' + (isAdmin ? ' como administrador' : '') + '.');
     emailEl.value = '';
     nomeEl.value = '';
-    permEl.value = 'colaborador';
+    adminEl.checked = false;
     await refreshCollaborators();
   });
 
@@ -1632,10 +1606,10 @@ window.addEventListener('error', function(ev){
     editingCollabId = c.id;
     document.getElementById('ce_email').value = c.email;
     document.getElementById('ce_nome').value = c.nome || '';
-    const permEl = document.getElementById('ce_perm');
-    permEl.value = permFromFlags(c);
+    const adminEl = document.getElementById('ce_admin');
+    adminEl.checked = !!c.is_admin;
     const isMe = CURRENT_USER && normalize(c.email) === normalize(CURRENT_USER.email);
-    permEl.disabled = isMe;
+    adminEl.disabled = isMe;
     document.getElementById('ceSelfNote').style.display = isMe ? 'flex' : 'none';
     collabEditOverlay.classList.add('active');
   }
@@ -1652,11 +1626,11 @@ window.addEventListener('error', function(ev){
 
     const emailEl = document.getElementById('ce_email');
     const nomeEl = document.getElementById('ce_nome');
-    const permEl = document.getElementById('ce_perm');
+    const adminEl = document.getElementById('ce_admin');
     const email = emailEl.value.trim().toLowerCase();
     const nome = nomeEl.value.trim();
     const isMe = CURRENT_USER && normalize(c.email) === normalize(CURRENT_USER.email);
-    const flags = isMe ? { isAdmin: !!c.is_admin, somenteConsulta: !!c.somente_consulta } : flagsFromPerm(permEl.value);
+    const isAdmin = isMe ? true : adminEl.checked;
 
     if(!email || !email.includes('@')){
       toast('err', 'Informe um e-mail válido.');
@@ -1671,7 +1645,7 @@ window.addEventListener('error', function(ev){
     const saveBtn = document.getElementById('collabEditSaveBtn');
     saveBtn.disabled = true;
     try{
-      await updateCollaborator(editingCollabId, email, nome, flags.isAdmin, flags.somenteConsulta);
+      await updateCollaborator(editingCollabId, email, nome, isAdmin);
     }catch(err){
       console.error('Erro ao atualizar colaborador', err);
       toast('err', 'Não foi possível salvar: ' + (err && err.message ? err.message : String(err)));
@@ -1741,7 +1715,6 @@ window.addEventListener('error', function(ev){
       const rec = RECORDS.find(r => r.id === editBtn.dataset.id);
       if(!rec) return;
       if(!CURRENT_USER){ toast('err', 'Você precisa estar logado.'); return; }
-      if(CURRENT_USER.readOnly){ toast('err', 'Seu acesso é somente consulta.'); return; }
       openEditModal(rec);
     }
     if(delBtn){
@@ -1780,7 +1753,6 @@ window.addEventListener('error', function(ev){
   document.getElementById('addSolutionBtn').addEventListener('click', () => {
     if(!editingId) return;
     if(!CURRENT_USER){ toast('err', 'Você precisa estar logado para incluir uma solução.'); return; }
-    if(CURRENT_USER.readOnly){ toast('err', 'Seu acesso é somente consulta.'); return; }
     const tempId = 'new-' + uid();
     const wrap = document.createElement('div');
     wrap.className = 'field';
@@ -1802,7 +1774,6 @@ window.addEventListener('error', function(ev){
     const rec = RECORDS.find(r => r.id === editingId);
     if(!rec) return;
     if(!CURRENT_USER){ toast('err', 'Você precisa estar logado.'); return; }
-    if(CURRENT_USER.readOnly){ toast('err', 'Seu acesso é somente consulta.'); return; }
     const isCreator = canManageRecord(rec);
     const saveBtn = document.getElementById('editSaveBtn');
 
