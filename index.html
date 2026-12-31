@@ -306,6 +306,10 @@
   .db-count{ font-size:12px; color:var(--text-faint); margin-bottom:14px; }
 
   .db-list{ display:flex; flex-direction:column; gap:12px; }
+  .setor-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .setor-head:not(:first-child){ margin-top:18px; }
+  .setor-head h2{ margin:0; font-size:17px; }
+  .setor-hint, .setor-vazio{ font-size:12.5px; color:var(--text-dim); }
   .db-grid{ display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; }
   @media (max-width:720px){ .db-grid{ grid-template-columns:1fr; } }
 
@@ -623,15 +627,25 @@
 
         <div class="form-card" style="margin-bottom:24px;">
           <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end;">
-            <div class="field" style="flex:1; min-width:220px; margin-bottom:0;">
+            <div class="field" style="flex:1.3; min-width:165px; margin-bottom:0;">
               <label for="c_email">E-mail (Google)</label>
               <input type="text" id="c_email" placeholder="nome@empresa.com">
             </div>
-            <div class="field" style="flex:1; min-width:180px; margin-bottom:0;">
+            <div class="field" style="flex:1; min-width:130px; margin-bottom:0;">
               <label for="c_nome">Nome</label>
               <input type="text" id="c_nome" placeholder="Nome do colaborador">
             </div>
-            <div class="field" style="min-width:180px; margin-bottom:0;">
+            <div class="field" style="min-width:120px; margin-bottom:0;">
+              <label for="c_setor">Setor</label>
+              <div class="select-mini" style="padding:0 6px 0 8px; height:43px;">
+                <select id="c_setor" style="width:100%; max-width:none;">
+                  <option value="">Selecione...</option>
+                  <option value="N1">N1</option>
+                  <option value="N2">N2</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="min-width:150px; margin-bottom:0;">
               <label for="c_perm">Permissão</label>
               <div class="select-mini" style="padding:0 6px 0 8px; height:43px;">
                 <select id="c_perm" style="width:100%; max-width:none;">
@@ -744,6 +758,16 @@
     <div class="field">
       <label for="ce_nome">Nome</label>
       <input type="text" id="ce_nome" placeholder="Nome do colaborador">
+    </div>
+    <div class="field">
+      <label for="ce_setor">Setor</label>
+      <div class="select-mini" style="padding:0 6px 0 8px; height:43px;">
+        <select id="ce_setor" style="width:100%; max-width:none;">
+          <option value="">Selecione...</option>
+          <option value="N1">N1</option>
+          <option value="N2">N2</option>
+        </select>
+      </div>
     </div>
     <div class="field">
       <label for="ce_perm">Permissão</label>
@@ -888,14 +912,14 @@ window.addEventListener('error', function(ev){
 
   async function fetchCollaborators(){
     requireSupabase();
-    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin, somente_consulta, criado_em').order('criado_em', { ascending:true });
+    const { data, error } = await sb.from('collaborators').select('id, email, nome, is_admin, somente_consulta, setor, criado_em').order('criado_em', { ascending:true });
     if(error) throw error;
     return data || [];
   }
 
-  async function insertCollaborator(email, nome, isAdmin, somenteConsulta){
+  async function insertCollaborator(email, nome, isAdmin, somenteConsulta, setor){
     requireSupabase();
-    const { error } = await sb.from('collaborators').insert({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta });
+    const { error } = await sb.from('collaborators').insert({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta, setor });
     if(error) throw error;
   }
 
@@ -905,9 +929,9 @@ window.addEventListener('error', function(ev){
     if(error) throw error;
   }
 
-  async function updateCollaborator(id, email, nome, isAdmin, somenteConsulta){
+  async function updateCollaborator(id, email, nome, isAdmin, somenteConsulta, setor){
     requireSupabase();
-    const { error } = await sb.from('collaborators').update({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta }).eq('id', id);
+    const { error } = await sb.from('collaborators').update({ email, nome: nome || null, is_admin: !!isAdmin, somente_consulta: !!somenteConsulta, setor }).eq('id', id);
     if(error) throw error;
   }
 
@@ -1540,6 +1564,21 @@ window.addEventListener('error', function(ev){
     '</div>';
   }
 
+  // O setor só organiza esta lista: não interfere em permissões.
+  const SETORES = ['N1', 'N2'];
+
+  function collabGroupsHTML(list, searching){
+    const groups = SETORES.map(s => ({ nome: s, itens: list.filter(c => c.setor === s) }));
+    const semSetor = list.filter(c => !SETORES.includes(c.setor));
+    if(semSetor.length) groups.push({ nome: 'Sem setor', itens: semSetor, hint: 'Clique em Editar para definir o setor.' });
+    return groups.filter(g => g.itens.length || !searching).map(g =>
+      '<div class="setor-head"><h2>' + g.nome + '</h2><span class="badge">' + g.itens.length + '</span>' +
+        (g.hint ? '<span class="setor-hint">' + g.hint + '</span>' : '') +
+      '</div>' +
+      (g.itens.length ? g.itens.map(collabCardHTML).join('') : '<div class="setor-vazio">Nenhum colaborador neste setor.</div>')
+    ).join('');
+  }
+
   function renderCollabList(){
     const raw = document.getElementById('collabSearch').value;
     const q = normalize(raw);
@@ -1559,7 +1598,7 @@ window.addEventListener('error', function(ev){
     }
     collabEmpty.style.display = 'none';
     collabList.className = 'db-list';
-    collabList.innerHTML = filtered.map(collabCardHTML).join('');
+    collabList.innerHTML = collabGroupsHTML(filtered, !!q);
   }
 
   async function refreshCollaborators(){
@@ -1580,6 +1619,7 @@ window.addEventListener('error', function(ev){
     const emailEl = document.getElementById('c_email');
     const nomeEl = document.getElementById('c_nome');
     const permEl = document.getElementById('c_perm');
+    const setorEl = document.getElementById('c_setor');
     const email = emailEl.value.trim().toLowerCase();
     const nome = nomeEl.value.trim();
     const flags = flagsFromPerm(permEl.value);
@@ -1593,9 +1633,14 @@ window.addEventListener('error', function(ev){
       showCollabBanner('warn', 'Esse e-mail já está cadastrado.');
       return;
     }
+    if(!setorEl.value){
+      showCollabBanner('err', 'Selecione o setor: N1 ou N2.');
+      setorEl.focus();
+      return;
+    }
 
     try{
-      await insertCollaborator(email, nome, flags.isAdmin, flags.somenteConsulta);
+      await insertCollaborator(email, nome, flags.isAdmin, flags.somenteConsulta, setorEl.value);
     }catch(err){
       console.error('Erro ao adicionar colaborador', err);
       showCollabBanner('err', 'Não foi possível adicionar: ' + escapeHtml(err && err.message ? err.message : String(err)));
@@ -1605,6 +1650,7 @@ window.addEventListener('error', function(ev){
     emailEl.value = '';
     nomeEl.value = '';
     permEl.value = 'colaborador';
+    setorEl.value = '';
     await refreshCollaborators();
   });
 
@@ -1632,6 +1678,7 @@ window.addEventListener('error', function(ev){
     editingCollabId = c.id;
     document.getElementById('ce_email').value = c.email;
     document.getElementById('ce_nome').value = c.nome || '';
+    document.getElementById('ce_setor').value = c.setor || '';
     const permEl = document.getElementById('ce_perm');
     permEl.value = permFromFlags(c);
     const isMe = CURRENT_USER && normalize(c.email) === normalize(CURRENT_USER.email);
@@ -1653,6 +1700,7 @@ window.addEventListener('error', function(ev){
     const emailEl = document.getElementById('ce_email');
     const nomeEl = document.getElementById('ce_nome');
     const permEl = document.getElementById('ce_perm');
+    const setorEl = document.getElementById('ce_setor');
     const email = emailEl.value.trim().toLowerCase();
     const nome = nomeEl.value.trim();
     const isMe = CURRENT_USER && normalize(c.email) === normalize(CURRENT_USER.email);
@@ -1667,11 +1715,16 @@ window.addEventListener('error', function(ev){
       toast('err', 'Já existe outro colaborador com esse e-mail.');
       return;
     }
+    if(!setorEl.value){
+      toast('err', 'Selecione o setor: N1 ou N2.');
+      setorEl.focus();
+      return;
+    }
 
     const saveBtn = document.getElementById('collabEditSaveBtn');
     saveBtn.disabled = true;
     try{
-      await updateCollaborator(editingCollabId, email, nome, flags.isAdmin, flags.somenteConsulta);
+      await updateCollaborator(editingCollabId, email, nome, flags.isAdmin, flags.somenteConsulta, setorEl.value);
     }catch(err){
       console.error('Erro ao atualizar colaborador', err);
       toast('err', 'Não foi possível salvar: ' + (err && err.message ? err.message : String(err)));
